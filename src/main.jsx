@@ -6,7 +6,7 @@ import App from "./App";
 
 const queryClient = new QueryClient();
 const theme = createTheme({
-  palette: { mode: "light" }
+  palette: { mode: "dark" }
 });
 
 createRoot(document.getElementById("root")).render(
