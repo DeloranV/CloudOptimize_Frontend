@@ -4,7 +4,6 @@ import ComputeForm from "./components/ComputeForm";
 import SKUDataGrid from "./components/SKUDataGrid";
 import CostChart from "./components/CostChart";
 import { ToggleButton, ToggleButtonGroup } from '@mui/material'
-// 1. Import the new component
 import OptimizationResults from "./components/OptimizationResults";
 import OptimizationForm from "./components/OptimizationForm";
 
@@ -23,19 +22,13 @@ export default function App() {
 
   return (
     <Container maxWidth="xl" sx={{ mt: 4, mb: 6 }}>
-      <Typography variant="h4" gutterBottom sx={{ fontWeight: 'bold', color: '#1976d2' }}>
-        CloudOptimize
-      </Typography>
 
-      {/* Navigation Toggle */}
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3, }}>
         <Tabs value={tabIndex} onChange={handleTabChange} aria-label="app-navigation">
           <Tab label="Optimization Dashboard" />
           <Tab label="Browse Offers (Catalog)" />
         </Tabs>
       </Box>
-
-      {/* --- PROVIDERS --- */}
 
       <Box marginBottom={3} justifySelf="center">
         <ToggleButtonGroup
@@ -52,7 +45,6 @@ export default function App() {
       </Box>
 
       {tabIndex === 0 && (
-        // 2. Change this outer Box to 'column' so we can stack Top Section on top of Results
         <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
         <Box sx={{ display: "flex", flexDirection: {xs: "column", md: "row"}, gap: 3 }}>
           <Box flex={1}>

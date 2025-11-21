@@ -32,7 +32,7 @@ export default function StorageForm({ control }) {
               <Box display="flex" alignItems="center" gap={1}>
                 <DnsIcon color={enableEBS ? "primary" : "disabled"} />
                 <Typography variant="subtitle1" color={enableEBS ? "textPrimary" : "textSecondary"}>
-                  Block Storage (EBS)
+                  Block Storage
                 </Typography>
               </Box>
               <Switch checked={enableEBS} onChange={(e) => setEnableEBS(e.target.checked)} />
@@ -73,40 +73,7 @@ export default function StorageForm({ control }) {
               </Grid>
             </Collapse>
           </Grid>
-          <Grid item xs={12}><Divider /></Grid>
-          <Grid item xs={12}>
-            <Box display="flex" justifyContent="space-between" alignItems="center">
-              <Box display="flex" alignItems="center" gap={1}>
-                <StorageIcon color={enableS3 ? "primary" : "disabled"} />
-                <Typography variant="subtitle1" color={enableS3 ? "textPrimary" : "textSecondary"}>
-                  Object Storage (S3)
-                </Typography>
-              </Box>
-              <Switch checked={enableS3} onChange={(e) => setEnableS3(e.target.checked)} />
-            </Box>
-            
-            <Collapse in={enableS3}>
-              <Grid container spacing={2} sx={{ mt: 1, pl: 2, borderLeft: '3px solid #ed6c02' }}>
-                <Grid item xs={12}>
-                  <Controller name="s3_storage_class" control={control} render={({ field }) =>
-                    <TextField select fullWidth size="small" label="Storage Class" {...field} value={field.value ?? ""}>
-                      {STORAGE_CLASSES_S3.map(o => <MenuItem key={o} value={o}>{o}</MenuItem>)}
-                    </TextField>
-                  } />
-                </Grid>
-                <Grid item xs={6}>
-                  <Controller name="s3_durability" control={control} render={({ field }) =>
-                    <TextField fullWidth size="small" label="Durability" {...field} value={field.value ?? ""} />
-                  } />
-                </Grid>
-                <Grid item xs={6}>
-                  <Controller name="s3_usage_type" control={control} render={({ field }) =>
-                    <TextField fullWidth size="small" label="Usage Type" {...field} value={field.value ?? ""} />
-                  } />
-                </Grid>
-              </Grid>
-            </Collapse>
-          </Grid>
+  
         </Grid>
       </CardContent>
     </Card>
