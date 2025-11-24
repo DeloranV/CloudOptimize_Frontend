@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { DataGrid } from "@mui/x-data-grid";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { fetchEC2 } from "../api";
-import { Box, TextField, Button, Select, MenuItem, InputLabel } from "@mui/material";
+import { fetchEBS, fetchEC2 } from "../api";
+import { Box, TextField, Button, Select, MenuItem, InputLabel, FormControl } from "@mui/material";
+import NumberField from './NumberField.tsx';
+
 
 // Move columns outside to prevent re-calculation on every render
 const columns = [
@@ -22,10 +24,30 @@ export default function SKUDataGrid() {
   });
 
   const [service, setService] = useState("ec2");
+  const [region, setRegion] = useState("us-east-1");
+  const [instanceFamily, setInstanceFamily] = useState("Any");
+  const [tenancy, setTenancy] = useState("Any");
+  const [operatingSystem, setOperatingSystem] = useState("Any");
+  const [purchaseOption, setPurchaseOption] = useState("Any");
+
+  const [storageMedia, setStorageMedia] = useState("Any");
+  const [volumeType, setVolumeType] = useState("Any");
 
   // 2. Query: Fetch data
-  const { data, isLoading } = useQuery({
-    queryKey: ["skus", paginationModel.page, paginationModel.pageSize, service],
+  const { data, isLoading, isFetching } = useQuery({
+    queryKey: [
+      "skus",
+      paginationModel.page,
+      paginationModel.pageSize,
+      service,
+      region,
+      instanceFamily,
+      tenancy,
+      operatingSystem,
+      purchaseOption,
+      storageMedia,
+      volumeType
+    ],
     queryFn: () => {
       if (service == "ec2") {
         return fetchEC2({
@@ -33,11 +55,20 @@ export default function SKUDataGrid() {
           page: paginationModel.page,
           per_page: paginationModel.pageSize,
           service: service,
-          region: "us-east-1",
+          region: region,
+          instanceFamily: instanceFamily,
+          tenancy: tenancy,
+          operatingSystem: operatingSystem,
+          purchaseOption: purchaseOption
         })
       }
       else if (service == "ebs") {
-        console.log("not implemented")
+        return fetchEBS({
+          page: page,
+          region: region,
+          storageMedia: storageMedia,
+          volumeType: volumeType
+        })
       }
     },
     staleTime: 5000,
@@ -56,63 +87,184 @@ export default function SKUDataGrid() {
     price: r.price,
   }));
 
-  // Access the 'total' number sibling to items
   const totalRowCount = safeData.total || 0;
-
-  // Debugging to prove it works
-  console.log("Rows Length:", rows.length); // Should be 10
-  console.log("Total Count:", totalRowCount); // Should be > 10 (e.g., 500)
-
-  // ... inside component
-  console.log("RAW API DATA:", data);
-  console.log("Is Loading:", isLoading);
-  console.log("Row Count:", data?.total);
-  // ... return
 
   return (
     <Box sx={{ height: 520, width: "100%" }}>
-      <Box sx={{ display: "flex", gap: 1, mb: 1 }}>
-        <TextField
-          size="small"
-          placeholder="Filter SKU..."
-        />
-        <Button
-          // Reset to page 0 when filtering, so we don't filter while on page 10
-          onClick={() => setPaginationModel((prev) => ({ ...prev, page: 0 }))}
-          variant="outlined"
-        >
-          Apply
-        </Button>
+      <Box sx={{ display: "flex", gap: 3, mb: 1 }}>
+        <FormControl fullWidth>
+          <InputLabel id="region-select-label">Region</InputLabel>
+          <Select 
+            id="region-select"
+            value={region}
+            label="Region"
+            onChange={(event) => { setRegion(event.target.value); }} //}
+          >
+            <MenuItem value={"us-east-1"}>us-east-1</MenuItem>
+            <MenuItem value={"us-east-2"}>us-east-2</MenuItem>
+            <MenuItem value={"us-west-1"}>us-west-1</MenuItem>
+            <MenuItem value={"us-west-2"}>us-west-2</MenuItem>
+          </Select>
+        </FormControl>
 
-        <InputLabel id="service-type-select-label">Service type</InputLabel>
-        <Select
-          labelId="service-type-select-label"
-          id="service-type-select"
-          value={service}
-          label="Service"
-          onChange={(event) => {setService(event.target.value); console.log(event.target.value)}} //}
-        >
-          <MenuItem value={"ec2"}>EC2</MenuItem>
-          <MenuItem value={"ebs"}>EBS</MenuItem>
-        </Select>
+        <FormControl fullWidth>
+          <InputLabel id="service-type-select">Service type</InputLabel>
+          <Select
+            id="service-type-select"
+            value={service}
+            label="Service"
+            onChange={(event) => { setService(event.target.value); }} //}
+          >
+            <MenuItem value={"ec2"}>EC2</MenuItem>
+            <MenuItem value={"ebs"}>EBS</MenuItem>
+          </Select>
+        </FormControl>
+
+
+        {service == "ec2" && (
+          <FormControl fullWidth>
+            <InputLabel id="instance-family-label">Instance family</InputLabel>
+            <Select
+              
+              labelId="test"
+              id="instance-family-select"
+              value={instanceFamily}
+              label="InstanceFamily"
+              onChange={(event) => { setInstanceFamily(event.target.value); }} //}
+            >
+              <MenuItem value={"Any"}>Any</MenuItem>
+              <MenuItem value={"Compute Instance"}>Compute Instance</MenuItem>
+              <MenuItem value={"Storage Optimized"}>Storage Optimized</MenuItem>
+              <MenuItem value={"General purpose"}>General purpose</MenuItem>
+              <MenuItem value={"Memory optimized"}>Memory optimized</MenuItem>
+              <MenuItem value={"Machine Learning ASIC Instances"}>Machine Learning ASIC Instances</MenuItem>
+              <MenuItem value={"GPU instance"}>GPU instance</MenuItem>
+            </Select>
+          </FormControl>
+
+        )}
+
+        {service == "ec2" && (
+          <FormControl fullWidth>
+            <InputLabel id="tenancy-label">Tenancy</InputLabel>
+            <Select
+              id="tenancy-select"
+              value={tenancy}
+              label="tenancy"
+              onChange={(event) => { setTenancy(event.target.value); }} //}
+            >
+              <MenuItem value={"Any"}>Any</MenuItem>
+              <MenuItem value={"Shared"}>Shared</MenuItem>
+              <MenuItem value={"Dedicated"}>Dedicated</MenuItem>
+            </Select>
+          </FormControl>
+
+        )}
+
+        {service == "ec2" && (
+          <FormControl fullWidth>
+            <InputLabel id="os-label">Operating system</InputLabel>
+            <Select
+              id="os-select"
+              value={operatingSystem}
+              label="operatingSystem"
+              onChange={(event) => { setOperatingSystem(event.target.value); }} //}
+            >
+              <MenuItem value={"Any"}>Any</MenuItem>
+              <MenuItem value={"Linux"}>Linux</MenuItem>
+              <MenuItem value={"RHEL"}>RHEL</MenuItem>
+              <MenuItem value={"Red Hat Enterprise Linux with HA"}>Red Hat Enterprise Linux with HA</MenuItem>
+              <MenuItem value={"Windows"}>Windows</MenuItem>
+              <MenuItem value={"Ubuntu Pro"}>Ubuntu Pro</MenuItem>
+              <MenuItem value={"SUSE"}>SUSE</MenuItem>
+            </Select>
+          </FormControl>
+
+        )}
+
+        {service == "ec2" && (
+          <FormControl fullWidth>
+            <InputLabel id="purchase-option-label">Purchase option</InputLabel>
+            <Select
+              id="purchase-option"
+              value={purchaseOption}
+              label="purchaseOption"
+              onChange={(event) => { setPurchaseOption(event.target.value); }} //}
+            >
+              <MenuItem value={"Any"}>Any</MenuItem>
+              <MenuItem value={"OnDemand"}>On-Demand</MenuItem>
+              <MenuItem value={"Reserved"}>Reserved</MenuItem>
+            </Select>
+          </FormControl>
+
+        )}
+
+        {service == "ebs" && (
+          <FormControl fullWidth>
+            <InputLabel id="storage-media-label">Storage media</InputLabel>
+            <Select
+              id="storage-media"
+              value={storageMedia}
+              label="storageMedia"
+              onChange={(event) => { setStorageMedia(event.target.value); }} //}
+            >
+              <MenuItem value={"Any"}>Any</MenuItem>
+              <MenuItem value={"SSD-backed"}>SSD-backed</MenuItem>
+              <MenuItem value={"HDD-backed"}>HDD-backed</MenuItem>
+            </Select>
+          </FormControl>
+
+        )}
+
+        {service == "ebs" && (
+          <FormControl fullWidth>
+            <InputLabel id="volume-type-label">Volume type</InputLabel>
+            <Select
+              id="volume-type"
+              value={volumeType}
+              label="volumeType"
+              onChange={(event) => { setVolumeType(event.target.value); }} //}
+            >
+              <MenuItem value={"Any"}>Any</MenuItem>
+              <MenuItem value={"Provisioned IOPS"}>Provisioned IOPS</MenuItem>
+              <MenuItem value={"General Purpose"}>General Purpose</MenuItem>
+              <MenuItem value={"Throughput Optimized HDD"}>Throughput Optimized HDD</MenuItem>
+              <MenuItem value={"Cold HDD"}>Cold HDD</MenuItem>
+              <MenuItem value={"Magnetic"}>Magnetic</MenuItem>
+            </Select>
+          </FormControl>
+
+        )}
+
       </Box>
-
       <DataGrid
         getRowId={(row) => row.sku}
         rows={rows}
         columns={columns}
-        loading={isLoading}
+        loading={isFetching}
 
         // Server-side configs
         paginationMode="server"
         rowCount={totalRowCount}
+        hideFooterPagination={true}
 
         // Two-way binding
         paginationModel={paginationModel}
-        onPaginationModelChange={setPaginationModel}
+        onPaginationModelChange={(model, details) => { if (!isFetching) { return setPaginationModel(model) } }}
 
         pageSizeOptions={[10]}
       />
+      <Box pt={"10px"} justifySelf={"end"}>
+        <NumberField
+          label="Page"
+          min={0}
+          max={Math.ceil(totalRowCount / 10) - 1}
+          defaultValue={0}
+          value={paginationModel.page}
+          onValueCommitted={(value) => setPaginationModel({ page: value, pageSize: 10 })}
+        >
+        </NumberField>
+      </Box>
     </Box>
   );
 }

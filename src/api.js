@@ -41,14 +41,26 @@ async function apiFetch(path, opts = {}) {
   return res.json();
 }
 
-export async function fetchEC2({ region, page = 0 } = {}) {
-  // Filter out undefined/null values so we don't send "region=undefined" string to backend
-  // const params = { page, per_page, service, region };
-  // Object.keys(params).forEach(key => 
-  //   (params[key] === undefined || params[key] === null || params[key] === "") && delete params[key]
-  // );
+export async function fetchEC2({ region, instanceFamily, tenancy, operatingSystem, purchaseOption, page = 0 } = {}) {
+  const filter_params = new URLSearchParams();
 
-  return apiFetch(`/api/offers/aws/ec2/us-west-1/${page}`);
+  if(instanceFamily != "Any") filter_params.set("instance_family", instanceFamily);
+  if(tenancy != "Any") filter_params.set("tenancy", tenancy);
+  if(operatingSystem != "Any") filter_params.set("operating_system", operatingSystem);
+  if(purchaseOption != "Any") filter_params.set("purchase_option", purchaseOption);
+
+  return apiFetch(`/api/offers/aws/ec2/${region}/${page}?${filter_params.toString()}`);
+}
+
+export async function fetchEBS({ region, storageMedia, volumeType, page = 0 } = {}) {
+  const filter_params = new URLSearchParams();
+
+  if(storageMedia != "Any") filter_params.set("storage_media", storageMedia);
+  if(volumeType != "Any") filter_params.set("volume_type", volumeType);
+
+  console.log(filter_params.toString());
+
+  return apiFetch(`/api/offers/aws/ebs/${region}/${page}?${filter_params.toString()}`);
 }
 
 export async function postOptimize(payload) {
