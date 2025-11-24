@@ -41,16 +41,14 @@ async function apiFetch(path, opts = {}) {
   return res.json();
 }
 
-export async function fetchSKUs({ page = 1, per_page = 25, service = "ec2", region } = {}) {
+export async function fetchEC2({ region, page = 0 } = {}) {
   // Filter out undefined/null values so we don't send "region=undefined" string to backend
   // const params = { page, per_page, service, region };
-  const params = { service, region };
   // Object.keys(params).forEach(key => 
   //   (params[key] === undefined || params[key] === null || params[key] === "") && delete params[key]
   // );
 
-  const q = new URLSearchParams(params).toString();
-  return apiFetch(`/api/offers/aws/${params.region}/${params.service}/${page}`);
+  return apiFetch(`/api/offers/aws/ec2/us-west-1/${page}`);
 }
 
 export async function postOptimize(payload) {

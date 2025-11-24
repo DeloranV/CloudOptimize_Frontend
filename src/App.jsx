@@ -66,7 +66,7 @@ export default function App() {
       )}
 
       {tabIndex === 1 && (
-        <Paper sx={{ p: 3 }} elevation={2}>
+        <Paper sx={{ pt: 5, pr: 5, pb: 15, pl: 5 }} elevation={2}>
           <Typography variant="h6" gutterBottom>Global SKU Catalog</Typography>
           <SKUDataGrid />
         </Paper>
