@@ -7,7 +7,7 @@ import NumberField from './NumberField.tsx';
 
 
 // Move columns outside to prevent re-calculation on every render
-const columns = [
+const ec2_columns = [
   { field: "sku", headerName: "SKU", width: 250 },
   { field: "instance_type", headerName: "Instance type", width: 160 },
   { field: "vcpu", headerName: "vCPU", width: 90 },
@@ -15,6 +15,16 @@ const columns = [
   { field: "storage_GB", headerName: "Local storage (GB)", width: 150 },
   { field: "price", headerName: "Price (USD/mo)", width: 140 },
 ];
+
+const ebs_columns = [
+  { field: "sku", headerName: "SKU", width: 250 },
+  { field: "storage_media", headerName: "Storage Media" },
+  { field: "volume_type", headerName: "Volume Type" },
+  { field: "max_volume_size", headerName: "Max Volume Size" },
+  { field: "max_iops_volume", headerName: "Max IOPS Volume" },
+  { field: "max_throughput_volume", headerName: "Max Throughput Volume" },
+  { field: "price", headerName: "Price" }
+]
 
 export default function SKUDataGrid() {
   // 1. State: Manage Page and PageSize together (MUI uses 0-based index)
@@ -240,7 +250,7 @@ export default function SKUDataGrid() {
       <DataGrid
         getRowId={(row) => row.sku}
         rows={rows}
-        columns={columns}
+        columns={service == "ec2" ? ec2_columns : ebs_columns}
         loading={isFetching}
 
         // Server-side configs
