@@ -33,6 +33,7 @@ export default function SKUDataGrid() {
     pageSize: 10,
   });
 
+  const [provider, setProvider] = useState("Any");
   const [service, setService] = useState("ec2");
   const [region, setRegion] = useState("us-east-1");
   const [instanceFamily, setInstanceFamily] = useState("Any");
@@ -102,6 +103,21 @@ export default function SKUDataGrid() {
   return (
     <Box sx={{ height: 520, width: "100%" }}>
       <Box sx={{ display: "flex", gap: 3, mb: 1 }}>
+        <FormControl fullWidth>
+          <InputLabel id="provider-select-label">Provider</InputLabel>
+          <Select 
+            id="provider-select"
+            value={provider}
+            label="Provider"
+            onChange={(event) => { setProvider(event.target.value); }} //}
+          >
+            <MenuItem value={"Any"}>Any</MenuItem>
+            <MenuItem value={"aws"}>AWS</MenuItem>
+            <MenuItem value={"azure"}>Azure</MenuItem>
+            <MenuItem value={"gcp"}>GCP</MenuItem>
+          </Select>
+        </FormControl>
+
         <FormControl fullWidth>
           <InputLabel id="region-select-label">Region</InputLabel>
           <Select 

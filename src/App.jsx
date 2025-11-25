@@ -30,20 +30,6 @@ export default function App() {
         </Tabs>
       </Box>
 
-      <Box marginBottom={3} justifySelf="center">
-        <ToggleButtonGroup
-          value={providers || []} // FIX: Ensure never undefined
-          onChange={handleProviderChange}
-          aria-label="cloud providers"
-          color="primary"
-          size="medium"
-        >
-          <ToggleButton value="aws">AWS</ToggleButton>
-          <ToggleButton value="azure">Azure</ToggleButton>
-          <ToggleButton value="gcp">GCP</ToggleButton>
-        </ToggleButtonGroup>
-      </Box>
-
       {tabIndex === 0 && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
         <Box sx={{ display: "flex", flexDirection: {xs: "column", md: "row"}, gap: 3 }}>
