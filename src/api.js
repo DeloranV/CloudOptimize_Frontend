@@ -77,7 +77,3 @@ export async function getJobStatus(jobId) {
 export async function getJobResult(jobId) {
   return apiFetch(`/api/optimize/${jobId}/result`);
 }
-
-export async function getJobPoints(jobId) {
-  return apiFetch(`/api/optimize/${jobId}/points`);
-}

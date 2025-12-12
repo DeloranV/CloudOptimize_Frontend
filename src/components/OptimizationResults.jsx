@@ -6,6 +6,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 
 import ErrorIcon from '@mui/icons-material/Error';
 import { getJobStatus, getJobResult } from "../api";
+import { PanoramaSharp } from "@mui/icons-material";
 
 // Helper to format currency nicely
 const formatMoney = (val, unit) => {
@@ -13,7 +14,7 @@ const formatMoney = (val, unit) => {
   return `$${Number(val).toFixed(4)} / ${unit || "hr"}`;
 };
 
-export default function OptimizationResults({ jobId }) {
+export default function OptimizationResults({ jobId, onConfigurationClicked }) {
   
   // --- 1. Poll Status (Every 2 seconds) ---
   const statusQuery = useQuery({
@@ -47,79 +48,18 @@ export default function OptimizationResults({ jobId }) {
       // --- FIX: Direct mapping for Flat JSON ---
       return {
         id: item.sku || index, // Use SKU as unique ID
-        
+        n_instances: item.n_instances || "Unknown",
         // Map fields directly from the root of the item
         instance_type: item.instance_type || "Unknown",
-        operating_system: item.operating_system || "Linux",
-        
-        vcpu: item.vcpu || 0,
-        memory_GB: item.memory_GB || 0,
-        storage_GB: item.storage_GB || 0,
-        
-        gpu_count: item.gpu_count || 0,
-        gpu_memory: item.gpu_memory || 0,
+    
         
         price: item.price || 0,
-        unit: item.unit || "Hrs"
       };
     });
   }, [resultsQuery.data]);
 
-  // --- UI RENDER LOGIC ---
-
-  if (!jobId) return (
-    <Paper elevation={3} sx={{ p: 2, width: '100%' }}>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={2} px={1}>
-        <Box display="flex" alignItems="center" gap={1}>
-          <CheckCircleIcon color="success" />
-          <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
-            Recommended Instances
-          </Typography>
-        </Box>
-        <Chip label={`${rows.length} Options Found`} color="primary" variant="outlined" />
-      </Box>
-
-      <Box sx={{ height: 500, width: '100%' }}>
-        <DataGrid
-          rows={rows}
-          columns={[
-            { field: "instance_type", headerName: "Instance Type", width: 180, flex: 1 },
-            { field: "vcpu", headerName: "vCPU", width: 100, type: 'number' },
-            { field: "memory_GB", headerName: "RAM (GB)", width: 120, type: 'number' },
-            { field: "storage_GB", headerName: "Storage", width: 130 },
-            { 
-              field: "gpu_info", 
-              headerName: "GPU", 
-              width: 140,
-              renderCell: (p) => (p.row.gpu_count > 0 ? `${p.row.gpu_count}x ${p.row.gpu_memory}GB` : "-")
-            },
-            { field: "operating_system", headerName: "OS", width: 120 },
-            { 
-              field: "price", 
-              headerName: "Est. Cost", 
-              width: 160, 
-              renderCell: (p) => (
-                <Typography fontWeight="bold" color="primary.main">
-                  {formatMoney(p.row.price, p.row.unit)}
-                </Typography>
-              ) 
-            },
-          ]}
-          initialState={{
-            pagination: { paginationModel: { pageSize: 10 } },
-            sorting: { sortModel: [{ field: 'price', sort: 'asc' }] },
-          }}
-          pageSizeOptions={[5, 10, 25]}
-          slots={{ toolbar: GridToolbar }}
-          density="comfortable"
-          disableRowSelectionOnClick
-        />
-      </Box>
-    </Paper>
-  );
-
   // 1. Loading State
-  if (statusQuery.isLoading || (!isCompleted && !isFailed)) {
+  if (jobId && statusQuery.isLoading || (!isCompleted && !isFailed)) {
     return (
       <Paper elevation={3} sx={{ p: 4, textAlign: 'center' }}>
         <Typography variant="h6" gutterBottom>Running Optimization Algorithm...</Typography>
@@ -133,7 +73,6 @@ export default function OptimizationResults({ jobId }) {
     );
   }
 
-  // 2. Failed State
   if (isFailed || resultsQuery.isError) {
     return (
       <Alert severity="error" icon={<ErrorIcon />}>
@@ -142,7 +81,6 @@ export default function OptimizationResults({ jobId }) {
     );
   }
 
-  // 3. Empty Results State
   if (isCompleted && rows.length === 0) {
     return (
       <Alert severity="warning">
@@ -151,7 +89,13 @@ export default function OptimizationResults({ jobId }) {
     );
   }
 
-  // 4. Success State (The Table)
+  if (!jobId) return (
+      <Paper elevation={3} sx={{ p: 4, textAlign: 'center' }}>
+        <Typography variant="h6" gutterBottom>Run optimization to view proposed configuration...</Typography>
+      </Paper>
+    );
+  
+
   return (
     <Paper elevation={3} sx={{ p: 2, width: '100%' }}>
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={2} px={1}>
@@ -164,30 +108,19 @@ export default function OptimizationResults({ jobId }) {
         <Chip label={`${rows.length} Options Found`} color="primary" variant="outlined" />
       </Box>
 
-      <Box sx={{ height: 500, width: '100%' }}>
+      <Box sx={{ height: 500, width: '100%', pb: 5 }}>
         <DataGrid
           rows={rows}
+          onRowClick={onConfigurationClicked}
           columns={[
+            { field: "n_instances", headerName: "Amount", width: 150, flex: 1 },
+            { field: "service_type", headerName: "Service type", width: 150, flex: 1 },
             { field: "instance_type", headerName: "Instance Type", width: 180, flex: 1 },
-            { field: "vcpu", headerName: "vCPU", width: 75, type: 'number' },
-            { field: "memory_GB", headerName: "RAM (GB)", width: 90, type: 'number' },
-            { field: "storage_GB", headerName: "Storage (GB)", width: 100 },
-            { 
-              field: "gpu_info", 
-              headerName: "GPU", 
-              width: 140,
-              renderCell: (p) => (p.row.gpu_count > 0 ? `${p.row.gpu_count}x ${p.row.gpu_memory}GB` : "-")
-            },
-            { field: "operating_system", headerName: "OS", width: 120 },
             { 
               field: "price", 
               headerName: "Est. Cost", 
               width: 160, 
-              renderCell: (p) => (
-                <Typography fontWeight="bold" color="primary.main">
-                  {formatMoney(p.row.price, p.row.unit)}
-                </Typography>
-              ) 
+              renderCell: (p) => formatMoney(p.row.price, p.row.unit)
             },
           ]}
           initialState={{
@@ -199,6 +132,11 @@ export default function OptimizationResults({ jobId }) {
           density="comfortable"
           disableRowSelectionOnClick
         />
+        <Box pt={2}>
+          <Typography justifySelf={"right"}>
+          Total configuration cost:
+        </Typography>
+        </Box>
       </Box>
     </Paper>
   );

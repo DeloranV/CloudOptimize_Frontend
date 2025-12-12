@@ -2,12 +2,6 @@ import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, Legend } from "recharts";
 import { Box, Typography } from "@mui/material";
-import { getJobPoints } from "../api";
-
-async function fetchPoints(jobId) {
-  if (!jobId) return null;
-  return getJobPoints(jobId);
-}
 
 export default function CostChart({ jobId }) {
   // FIX: Changed to single object argument for v5 compliance

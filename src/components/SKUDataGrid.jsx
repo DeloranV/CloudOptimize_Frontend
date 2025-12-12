@@ -45,7 +45,7 @@ export default function SKUDataGrid() {
   const [volumeType, setVolumeType] = useState("Any");
 
   // 2. Query: Fetch data
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isFetching } = useQuery({
     queryKey: [
       "skus",
       paginationModel.page,
