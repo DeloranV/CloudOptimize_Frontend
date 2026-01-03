@@ -8,14 +8,21 @@ import StorageForm from "./StorageForm";
 import GeneralForm from "./GeneralForm";
 import { useMutation } from "@tanstack/react-query";
 import { postOptimize } from "../api";
-import { createTheme, ThemeProvider } from '@mui/material/styles';
 
 // Icons
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 
 export default function OptimizationForm({ onJobCreated }) {
-    const { control, handleSubmit } = useForm({
+    // FIX: Destructure setValue so we can pass it to ComputeForm
+    const { control, handleSubmit, setValue } = useForm({
         mode: "onChange",
+        defaultValues: {
+            // Good practice to init specific conditional fields
+            horizontal_scaling: false,
+            estimated_monthly_traffic_gb: 50, // Default value
+            gpu_count: 0,
+            gpu_memory: 0
+        }
     });
 
     const mutation = useMutation({
@@ -23,9 +30,7 @@ export default function OptimizationForm({ onJobCreated }) {
     });
 
     const onSubmit = async (formData) => {
-        console.log(formData);
         const payload = {
-            // Join array to string "AWS,Azure" or keep as array depending on your API
             providers: formData.providers, 
             region: formData.region,
             budget: Number(formData.budget),
@@ -44,7 +49,9 @@ export default function OptimizationForm({ onJobCreated }) {
                 gpu_count: formData.gpu_count,
                 gpu_memory: formData.gpu_memory,
                 network_perf: formData.network_perf,
-                horizontal_scaling: formData.horizontal_scaling
+                horizontal_scaling: formData.horizontal_scaling,
+                // NEW: Pass traffic estimate if horizontal scaling is on
+                estimated_monthly_traffic_gb: formData.horizontal_scaling ? Number(formData.estimated_monthly_traffic_gb) : 0
             }
         };
 
@@ -66,7 +73,6 @@ export default function OptimizationForm({ onJobCreated }) {
                 )}
                 <form onSubmit={handleSubmit(onSubmit)}>
                     
-                    {/* Top: Compute & Storage */}
                     <Box 
                         display="flex" 
                         flexDirection={{ xs: "column", md: "row" }} 
@@ -74,33 +80,37 @@ export default function OptimizationForm({ onJobCreated }) {
                         alignItems="flex-start"
                     >
                         <Box flex={2} width="100%">
-                            <ComputeForm control={control} />
+                            {/* Pass setValue here */}
+                            <ComputeForm control={control} setValue={setValue} />
                         </Box>
                         <Box flex={1} width="100%">
                             <StorageForm control={control} />
                         </Box>
                     </Box>
 
-                    {/* Middle: General Requirements */}
                     <Box pt={3}>
                         <GeneralForm control={control} />
                     </Box>
                     
-                    {/* Bottom: Submit */}
                     <Box pt={4} display="flex" justifyContent="center">
-
                         <Button
                             type="submit" 
                             variant="contained" 
                             size="large"
-                            color="primary"
                             disabled={mutation.isPending}
                             startIcon={mutation.isPending ? null : <CloudUploadIcon />}
-                            sx={{ px: 6, py: 1.5, fontWeight: "bold" }}
+                            sx={{ 
+                                px: 6, py: 1.5, fontWeight: "bold",
+                                background: 'linear-gradient(135deg, #0a2c5fff 0%, #1976d2 100%)',
+                                boxShadow: '0 4px 10px rgba(10, 44, 95, 0.3)',
+                                '&:hover': {
+                                    background: 'linear-gradient(135deg, #08234d 0%, #1565c0 100%)',
+                                    boxShadow: '0 6px 14px rgba(10, 44, 95, 0.5)',
+                                }
+                            }}
                         >
                             {mutation.isPending ? "Calculating Optimization..." : "Run Optimization"}
                         </Button>
-
                     </Box>
                 </form>
             </CardContent>

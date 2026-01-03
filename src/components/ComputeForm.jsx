@@ -1,22 +1,59 @@
-import React from "react";
-import { Controller } from "react-hook-form";
+import React, { useEffect } from "react";
+import { Controller, useWatch } from "react-hook-form";
 import {
   TextField, MenuItem, Typography, Divider,
-  Card, CardContent, InputAdornment, Checkbox, FormControlLabel, Stack, Box, Tooltip
+  Card, CardContent, InputAdornment, Checkbox, 
+  FormControlLabel, Stack, Box, Tooltip, Collapse
 } from "@mui/material";
 
 // Icons
 import MemoryIcon from '@mui/icons-material/Memory';
 import SpeedIcon from '@mui/icons-material/Speed';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import TrafficIcon from '@mui/icons-material/Traffic';
+import LockIcon from '@mui/icons-material/Lock'; 
 
 const PURCHASE_OPTIONS = ["OnDemand", "Reserved", "Spot"];
-const ARCHITECTURES = [64, 32];
+const ARCHITECTURES = [
+  { label: "x86_64 (Intel/AMD)", value: "x86_64" },
+  { label: "Arm64 (Graviton/Ampere)", value: "arm64" }
+];
 const INSTANCE_FAMILIES = ["Any", "General purpose", "Memory optimized", "Storage optimized", "Machine Learning ASIC Instances", "GPU instance"];
 const TENANCIES = ["default", "dedicated", "host"];
 const OPERATING_SYSTEMS = ["Linux", "Windows", "RHEL"];
 
-export default function ComputeForm({ control }) {
+export default function ComputeForm({ control, setValue }) { 
+  
+  // 1. Watch form values
+  const gpuCount = useWatch({ control, name: "gpu_count" }) || 0;
+  const gpuMemory = useWatch({ control, name: "gpu_memory" }) || 0;
+  const isHorizontal = useWatch({ control, name: "horizontal_scaling" });
+  const providers = useWatch({ control, name: "providers" }) || []; 
+
+  const isGpuMode = Number(gpuCount) > 0 || Number(gpuMemory) > 0;
+
+  // 2. Logic: Provider Checks
+  const hasAzure = providers.includes("Azure");
+  const hasAws = providers.includes("AWS");
+  
+  // "Azure Only" means Azure is present AND it is the only one (length is 1)
+  const isAzureOnly = providers.length === 1 && hasAzure;
+
+  // 3. Logic: Helper Text
+  let gpuMemoryHelperText = "";
+  if (isAzureOnly) {
+      gpuMemoryHelperText = "Not supported by Azure (GPU Count only)";
+  } else if (hasAzure && hasAws) {
+      gpuMemoryHelperText = "Applies to AWS only (Ignored by Azure)";
+  }
+
+  // Logic: Auto-select AND Lock "GPU instance" family
+  useEffect(() => {
+    if (isGpuMode) {
+       setValue("instance_family", "GPU instance");
+    }
+  }, [isGpuMode, setValue]);
+
   return (
     <Card elevation={5} sx={{ height: "100%", color: "white" }}>
       <CardContent>
@@ -60,7 +97,21 @@ export default function ComputeForm({ control }) {
             } />
 
             <Controller name="gpu_memory" control={control} render={({ field }) =>
-              <TextField fullWidth size="small" label="GPU Memory" type="number" {...field} value={field.value ?? ""} 
+              <TextField 
+                fullWidth 
+                size="small" 
+                label="GPU Memory" 
+                type="number" 
+                {...field} 
+                value={field.value ?? ""} 
+                
+                // --- GREY OUT IF AZURE ONLY ---
+                disabled={isAzureOnly}
+                
+                // Show why it's disabled or ignored
+                helperText={gpuMemoryHelperText}
+                FormHelperTextProps={{ sx: { color: 'orange' } }} 
+                
                 InputProps={{ endAdornment: <InputAdornment position="end">GB</InputAdornment> }}
               />
             } />
@@ -71,7 +122,7 @@ export default function ComputeForm({ control }) {
           <Stack direction="row" spacing={2}>
             <Controller name="cpu_architecture" control={control} render={({ field }) =>
               <TextField sx={{ flex: 1 }} select size="small" label="Arch" {...field} value={field.value ?? ""}>
-                {ARCHITECTURES.map(o => <MenuItem key={`${o}-bit`} value={o}>{o}-bit</MenuItem>)}
+                {ARCHITECTURES.map(o => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
               </TextField>
             } />
 
@@ -82,8 +133,28 @@ export default function ComputeForm({ control }) {
             } />
           </Stack>
 
+          {/* INSTANCE FAMILY - LOCKED IF GPU IS SELECTED */}
           <Controller name="instance_family" control={control} render={({ field }) =>
-            <TextField fullWidth select size="small" label="Instance Family" {...field} value={field.value ?? ""}>
+            <TextField 
+                fullWidth 
+                select 
+                size="small" 
+                label="Instance Family" 
+                {...field} 
+                value={field.value ?? ""}
+                disabled={isGpuMode}
+                InputProps={{
+                    endAdornment: isGpuMode ? <InputAdornment position="end"><LockIcon fontSize="small" sx={{color: 'orange'}} /></InputAdornment> : null
+                }}
+                helperText={isGpuMode ? "Locked to 'GPU instance' because GPU specs are set." : ""}
+                sx={{
+                    '& .Mui-disabled': {
+                        color: 'orange !important', 
+                        WebkitTextFillColor: 'orange !important',
+                        fontWeight: 'bold'
+                    }
+                }}
+            >
               {INSTANCE_FAMILIES.map(o => <MenuItem key={o} value={o}>{o}</MenuItem>)}
             </TextField>
           } />
@@ -106,17 +177,15 @@ export default function ComputeForm({ control }) {
           <Divider sx={{ borderColor: "rgba(255,255,255,0.1)" }} />
 
           {/* Row 5: Flags */}
-          <Box display="flex" flexWrap="wrap" gap={2}>
-            
-            {/* HORIZONTAL SCALING WITH TOOLTIP */}
+          <Box display="flex" flexWrap="wrap" gap={2} alignItems="center">
             <Controller name="horizontal_scaling" control={control} render={({ field }) =>
               <FormControlLabel 
                 control={<Checkbox size="small" {...field} checked={field.value || false} sx={{color: 'gray'}} />} 
                 label={
                   <Box display="flex" alignItems="center" gap={0.5}>
                     <Typography variant="body2">Horizontal Scaling</Typography>
-                    <Tooltip title="Enables cluster calculation: considers multiple smaller instances to meet resource needs and includes Load Balancer costs in the summary." arrow placement="top">
-                       <HelpOutlineIcon sx={{ fontSize: 16, color: 'gray', cursor: 'help' }} />
+                    <Tooltip title="Enables cluster calculation. Requires estimating monthly traffic for Load Balancer costs." arrow placement="top">
+                        <HelpOutlineIcon sx={{ fontSize: 16, color: 'gray', cursor: 'help' }} />
                     </Tooltip>
                   </Box>
                 } 
@@ -130,6 +199,26 @@ export default function ComputeForm({ control }) {
               <FormControlLabel control={<Checkbox size="small" {...field} checked={field.value || false} sx={{color: 'gray'}} />} label={<Typography variant="body2">Ignore Free Tier</Typography>} />
             } />
           </Box>
+
+          <Collapse in={isHorizontal}>
+             <Box sx={{ bgcolor: 'rgba(255,255,255,0.05)', p: 2, borderRadius: 1, border: '1px dashed rgba(255,255,255,0.2)' }}>
+                <Typography variant="caption" color="warning.main" fontWeight="bold" display="block" mb={1} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                   <TrafficIcon fontSize="small" /> LOAD BALANCER TRAFFIC
+                </Typography>
+                <Controller name="estimated_monthly_traffic_gb" control={control} render={({ field }) =>
+                  <TextField 
+                    fullWidth size="small" 
+                    label="Est. Monthly Traffic" 
+                    placeholder="e.g. 50" 
+                    type="number" 
+                    helperText="Required to estimate Load Balancer data processing costs."
+                    {...field} 
+                    value={field.value ?? ""}
+                    InputProps={{ endAdornment: <InputAdornment position="end">GB/Mo</InputAdornment> }}
+                  />
+                } />
+             </Box>
+          </Collapse>
 
         </Stack>
       </CardContent>
