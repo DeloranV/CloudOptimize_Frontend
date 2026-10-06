@@ -4,7 +4,6 @@ import {
     Button, Box, Card, CardContent, Alert
 } from "@mui/material";
 import ComputeForm from "./ComputeForm";
-import StorageForm from "./StorageForm";
 import GeneralForm from "./GeneralForm";
 import { useMutation } from "@tanstack/react-query";
 import { postOptimize } from "../api";
@@ -13,15 +12,19 @@ import { postOptimize } from "../api";
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 
 export default function OptimizationForm({ onJobCreated }) {
-    // FIX: Destructure setValue so we can pass it to ComputeForm
+    
     const { control, handleSubmit, setValue } = useForm({
         mode: "onChange",
         defaultValues: {
-            // Good practice to init specific conditional fields
             horizontal_scaling: false,
-            estimated_monthly_traffic_gb: 50, // Default value
+            estimated_monthly_traffic_gb: 50,
             gpu_count: 0,
-            gpu_memory: 0
+            gpu_memory: 0,
+            usage_hours: 730, // Default 100% uptime
+            purchase_option: "Any (Best Price)",
+            providers: ["AWS"],
+            region: "North America",
+            budget: 1000
         }
     });
 
@@ -30,13 +33,19 @@ export default function OptimizationForm({ onJobCreated }) {
     });
 
     const onSubmit = async (formData) => {
+        // --- 1. PREPARE PAYLOAD ---
+        
+        // Logic: Check if Azure is selected to handle GPU Memory exclusion
+        const hasAzure = formData.providers && formData.providers.includes("Azure");
+
         const payload = {
             providers: formData.providers, 
             region: formData.region,
             budget: Number(formData.budget),
-            unit_type: "Hrs",
-            purchase_option: formData.purchase_option,
-            ignore_free: formData.ignore_free,
+            usage_hours: Number(formData.usage_hours), // Critical for break-even calc
+            
+            // Convert "Any" to null so backend optimizes automatically
+            purchase_option: formData.purchase_option === "Any (Best Price)" ? null : formData.purchase_option,
 
             compute_args: {
                 vcpu_amount: formData.vcpu_amount,
@@ -45,16 +54,20 @@ export default function OptimizationForm({ onJobCreated }) {
                 operating_system: formData.operating_system,
                 licenses: formData.licenses,
                 memory_gb: formData.memory_gb,
-                storage_gb: formData.storage_gb,
+                // Maps to "Min Local NVMe" 
+                storage_gb: formData.storage_gb, 
                 gpu_count: formData.gpu_count,
-                gpu_memory: formData.gpu_memory,
-                network_perf: formData.network_perf,
+                
+                // FORCE GPU MEMORY TO NULL IF AZURE IS SELECTED
+                // Otherwise backend might filter for exactly 0 VRAM
+                gpu_memory: hasAzure ? null : formData.gpu_memory,
+                
                 horizontal_scaling: formData.horizontal_scaling,
-                // NEW: Pass traffic estimate if horizontal scaling is on
                 estimated_monthly_traffic_gb: formData.horizontal_scaling ? Number(formData.estimated_monthly_traffic_gb) : 0
             }
         };
 
+        // --- 2. SEND TO API ---
         try {
             const res = await mutation.mutateAsync(payload);
             if (res?.job_id || res?.id) onJobCreated?.(res.job_id || res.id);
@@ -64,8 +77,8 @@ export default function OptimizationForm({ onJobCreated }) {
     };
 
     return (
-        <Card elevation={2}>
-            <CardContent>
+        <Card elevation={2} sx={{ bgcolor: 'transparent', boxShadow: 'none' }}>
+            <CardContent sx={{ p: 0 }}>
                 {mutation.isError && (
                     <Alert severity="error" sx={{ mb: 2 }}>
                         Error: {mutation.error.message}
@@ -80,11 +93,7 @@ export default function OptimizationForm({ onJobCreated }) {
                         alignItems="flex-start"
                     >
                         <Box flex={2} width="100%">
-                            {/* Pass setValue here */}
                             <ComputeForm control={control} setValue={setValue} />
-                        </Box>
-                        <Box flex={1} width="100%">
-                            <StorageForm control={control} />
                         </Box>
                     </Box>
 
