@@ -1,79 +1,73 @@
-const API_BASE = import.meta.env.VITE_API_BASE || ""; 
+const API_BASE = import.meta.env.VITE_API_BASE || "";
+const REQUEST_TIMEOUT_MS = 30000;
 
-/**
- * Generic fetch wrapper that handles JSON parsing and FastAPI error messages.
- */
-async function apiFetch(path, opts = {}) {
-  // Merge custom headers with default JSON headers
-  const headers = {
-    "Content-Type": "application/json",
-    ...(opts.headers || {})
-  };
-
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...opts,
-    headers
-  });
-
-  if (!res.ok) {
-    let errorMessage = `API error ${res.status}`;
-    try {
-      // Try to parse the error as JSON (FastAPI standard)
-      const errorData = await res.json();
-      
-      // 1. Simple FastAPI error: { "detail": "Error message" }
-      if (typeof errorData.detail === "string") {
-        errorMessage = errorData.detail;
-      } 
-      // 2. Pydantic validation error: { "detail": [ { "msg": "...", "loc": ... } ] }
-      else if (Array.isArray(errorData.detail) && errorData.detail.length > 0) {
-        errorMessage = errorData.detail[0].msg || JSON.stringify(errorData.detail);
-      }
-    } catch (e) {
-      // If response isn't JSON, fall back to text
-      const text = await res.text();
-      if (text) errorMessage += `: ${text}`;
-    }
-    throw new Error(errorMessage);
+export class ApiError extends Error {
+  constructor(message, { status = null, validationErrors = [] } = {}) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.validationErrors = validationErrors;
   }
-
-  if (res.status === 204) return null;
-  return res.json();
-}
-
-export async function fetchEC2({ region, instanceFamily, tenancy, operatingSystem, purchaseOption, page = 0 } = {}) {
-  const filter_params = new URLSearchParams();
-
-  if(instanceFamily != "Any") filter_params.set("instance_family", instanceFamily);
-  if(tenancy != "Any") filter_params.set("tenancy", tenancy);
-  if(operatingSystem != "Any") filter_params.set("operating_system", operatingSystem);
-  if(purchaseOption != "Any") filter_params.set("purchase_option", purchaseOption);
-
-  return apiFetch(`/api/offers/aws/ec2/${region}/${page}?${filter_params.toString()}`);
-}
-
-export async function fetchEBS({ region, storageMedia, volumeType, page = 0 } = {}) {
-  const filter_params = new URLSearchParams();
-
-  if(storageMedia != "Any") filter_params.set("storage_media", storageMedia);
-  if(volumeType != "Any") filter_params.set("volume_type", volumeType);
-
-  console.log(filter_params.toString());
-
-  return apiFetch(`/api/offers/aws/ebs/${region}/${page}?${filter_params.toString()}`);
 }
 
 export async function postOptimize(payload) {
-  return apiFetch(`/api/optimize`, {
-    method: "POST",
-    body: JSON.stringify(payload)
-  });
-}
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-export async function getJobStatus(jobId) {
-  return apiFetch(`/api/optimize/${jobId}/status`);
-}
+  try {
+    const res = await fetch(`${API_BASE}/api/optimize`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
 
-export async function getJobResult(jobId) {
-  return apiFetch(`/api/optimize/${jobId}/result`);
+    if (!res.ok) {
+      if (res.status === 429) {
+        throw new ApiError(
+          "Too many requests (rate limit exceeded). Please wait a second and try again.",
+          { status: 429 }
+        );
+      }
+
+      let message = `Request failed with status ${res.status}`;
+      let validationErrors = [];
+
+      try {
+        const errorData = await res.json();
+        if (typeof errorData.detail === "string") {
+          message = errorData.detail;
+        } else if (Array.isArray(errorData.detail)) {
+          validationErrors = errorData.detail.map((err) => {
+            const fieldPath = Array.isArray(err.loc)
+              ? err.loc.filter((part) => part !== "body").join(".")
+              : "input";
+            return `${fieldPath}: ${err.msg}`;
+          });
+          message = "Input validation failed on the server.";
+        }
+      } catch {
+        const text = await res.text().catch(() => "");
+        if (text) message = `${message}: ${text}`;
+      }
+
+      throw new ApiError(message, { status: res.status, validationErrors });
+    }
+
+    return await res.json();
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (err.name === "AbortError") {
+      throw new ApiError(
+        "The optimization request timed out. Try narrowing your filters or lowering complexity."
+      );
+    }
+    throw new ApiError(
+      "Could not connect to the optimization server. Verify that the backend is running."
+    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }

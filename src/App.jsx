@@ -1,127 +1,125 @@
 import React, { useState } from "react";
-import { Container, Box, Tab, Tabs, Paper, Alert, LinearProgress, Typography, Button } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
-import SKUDataGrid from "./components/SKUDataGrid";
-import OptimizationForm from "./components/OptimizationForm";
-import FullSolutionDetail from "./components/OptimizationDetails"; 
-import { getJobStatus, getJobResult } from "./api"; 
+import {
+  Alert,
+  AlertTitle,
+  AppBar,
+  Box,
+  Chip,
+  Container,
+  LinearProgress,
+  Paper,
+  Stack,
+  Toolbar,
+  Typography,
+} from "@mui/material";
+import CloudOutlinedIcon from "@mui/icons-material/CloudOutlined";
+import { useMutation } from "@tanstack/react-query";
 
-// Icons
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import OptimizationForm from "./components/OptimizationForm";
+import ResultsView from "./components/ResultsView";
+import { postOptimize } from "./api";
+import {
+  DEFAULT_FORM_VALUES,
+  buildOptimizationPayload,
+} from "./validation/inputValidator";
 
 export default function App() {
-  const [lastJobId, setLastJobId] = useState(null);
-  const [tabIndex, setTabIndex] = useState(0);
+  const [savedFormValues, setSavedFormValues] = useState(DEFAULT_FORM_VALUES);
+  const [lastPayload, setLastPayload] = useState(null);
+  const [view, setView] = useState("form"); // "form" | "results"
 
-  const handleTabChange = (event, newValue) => {
-    setTabIndex(newValue);
+  const optimizeMutation = useMutation({
+    mutationFn: postOptimize,
+    onSuccess: () => {
+      setView("results");
+    },
+  });
+
+  const handleFormSubmit = (formData) => {
+    setSavedFormValues(formData);
+    const payload = buildOptimizationPayload(formData);
+    setLastPayload(payload);
+    optimizeMutation.mutate(payload);
   };
 
   const handleBackToForm = () => {
-    setLastJobId(null); // Clear ID to reset to form view
-  };
-
-  // --- 1. STATUS QUERY ---
-  const statusQuery = useQuery({
-    queryKey: ["jobStatus", lastJobId],
-    queryFn: () => getJobStatus(lastJobId),
-    enabled: !!lastJobId,
-    refetchInterval: (query) => {
-        const data = query?.state?.data ?? query;
-        if (!data) return 2000;
-        if (data.status === "completed" || data.status === "failed") return false;
-        return 2000;
-    },
-    refetchIntervalInBackground: true,
-  });
-
-  const currentStatus = statusQuery.data?.status;
-  const isCompleted = currentStatus === "completed";
-  const isFailed = currentStatus === "failed";
-  const isRunning = !!lastJobId && !isCompleted && !isFailed;
-
-  // --- 2. RESULTS QUERY ---
-  const resultsQuery = useQuery({
-    queryKey: ["jobResult", lastJobId],
-    queryFn: () => getJobResult(lastJobId),
-    enabled: isCompleted,
-  });
-
-  // --- 3. RENDER CONTENT BASED ON STATE ---
-  const renderDashboardContent = () => {
-    
-    // SCREEN 2: LOADING (Replaces everything)
-    if (isRunning) {
-        return (
-            <Paper elevation={3} sx={{ p: 8, textAlign: 'center', mt: 4, minHeight: '50vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
-                <Typography variant="h5" gutterBottom sx={{ mb: 4 }}>
-                    Running Optimization Algorithm...
-                </Typography>
-                <Box sx={{ width: '100%', maxWidth: 600, mb: 4 }}>
-                    <LinearProgress sx={{ height: 10, borderRadius: 5 }} />
-                </Box>
-                <Typography variant="body1" color="text.secondary">
-                    Job ID: {lastJobId}
-                </Typography>
-                <Typography variant="caption" sx={{ mt: 1, color: 'text.disabled' }}>
-                   Status: {currentStatus || "Initializing..."}
-                </Typography>
-            </Paper>
-        );
-    }
-
-    // SCREEN 3: RESULTS (Replaces everything)
-    if (isCompleted && resultsQuery.data) {
-        return (
-            <FullSolutionDetail 
-                data={resultsQuery.data} 
-                jobId={lastJobId} 
-                onBack={handleBackToForm} 
-            />
-        );
-    }
-
-    // ERROR STATE
-    if (isFailed || (isCompleted && resultsQuery.isError)) {
-        return (
-            <Box mt={4}>
-                 <Alert severity="error" sx={{ mb: 2 }}>
-                    Optimization Failed. {statusQuery.error?.message || resultsQuery.error?.message || "Check backend logs."}
-                </Alert>
-                <Button startIcon={<ArrowBackIcon />} variant="outlined" onClick={handleBackToForm}>
-                    Back to Form
-                </Button>
-            </Box>
-        );
-    }
-
-    // SCREEN 1: FORM (Default)
-    return (
-        <OptimizationForm onJobCreated={setLastJobId} />
-    );
+    setView("form");
   };
 
   return (
-    <Container maxWidth="xl" sx={{ mt: 4, mb: 6 }}>
-      
-      {/* Top Navbar */}
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-        <Tabs value={tabIndex} onChange={handleTabChange}>
-          <Tab label="Optimization Dashboard" />
-          <Tab label="Browse Offers (Catalog)" />
-        </Tabs>
-      </Box>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default", pb: 8 }}>
+      <AppBar position="static" color="transparent" elevation={0} sx={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <Container maxWidth="lg">
+          <Toolbar disableGutters sx={{ justifyContent: "space-between", py: 0.75 }}>
+            <Stack direction="row" spacing={1.25} alignItems="center">
+              <CloudOutlinedIcon color="primary" fontSize="large" />
+              <Box>
+                <Typography variant="h6" fontWeight="bold" lineHeight={1.1}>
+                  CloudOptimize
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  AWS &amp; Azure Virtual Machine Cost Optimizer
+                </Typography>
+              </Box>
+            </Stack>
 
-      {/* Main Content Area */}
-      {tabIndex === 0 && renderDashboardContent()}
+            <Chip label="Single VM & MILP Cluster" size="small" variant="outlined" color="primary" />
+          </Toolbar>
+        </Container>
+      </AppBar>
 
-      {tabIndex === 1 && (
-        <Paper sx={{ pt: 5, p: 5 }} elevation={2}>
-          <Typography variant="h6" gutterBottom>Global SKU Catalog</Typography>
-          <SKUDataGrid />
-        </Paper>
-      )}
+      <Container maxWidth="lg" sx={{ mt: 4 }}>
+        {optimizeMutation.isPending && (
+          <Paper sx={{ p: 4, mb: 3, textAlign: "center" }}>
+            <Typography variant="h6" gutterBottom>
+              {lastPayload?.cluster_search
+                ? "Solving MILP Cluster Optimization..."
+                : "Searching Cloud Catalog..."}
+            </Typography>
+            <Box sx={{ maxWidth: 480, mx: "auto", mt: 2 }}>
+              <LinearProgress sx={{ height: 8, borderRadius: 4 }} />
+            </Box>
+          </Paper>
+        )}
 
-    </Container>
+        {optimizeMutation.isError && view === "form" && (
+          <Alert severity="error" sx={{ mb: 3 }}>
+            <AlertTitle>
+              {optimizeMutation.error?.status === 429
+                ? "Rate Limit Exceeded"
+                : optimizeMutation.error?.status === 422
+                ? "Validation Error"
+                : "Optimization Failed"}
+            </AlertTitle>
+            {optimizeMutation.error?.message}
+            {optimizeMutation.error?.validationErrors?.length > 0 && (
+              <Box component="ul" sx={{ mt: 1, mb: 0, pl: 2.5 }}>
+                {optimizeMutation.error.validationErrors.map((msg, idx) => (
+                  <li key={idx}>
+                    <Typography variant="caption">{msg}</Typography>
+                  </li>
+                ))}
+              </Box>
+            )}
+          </Alert>
+        )}
+
+        {view === "form" && !optimizeMutation.isPending && (
+          <OptimizationForm
+            initialValues={savedFormValues}
+            onSubmit={handleFormSubmit}
+            isSubmitting={optimizeMutation.isPending}
+          />
+        )}
+
+        {view === "results" && optimizeMutation.data && (
+          <ResultsView
+            data={optimizeMutation.data}
+            requestPayload={lastPayload}
+            onBack={handleBackToForm}
+          />
+        )}
+      </Container>
+    </Box>
   );
 }

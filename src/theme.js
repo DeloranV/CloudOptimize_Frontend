@@ -1,18 +1,33 @@
-import { createTheme } from '@mui/material/styles';
-import { red } from '@mui/material/colors';
+import { createTheme } from "@mui/material/styles";
 
-// Create a theme instance.
 const theme = createTheme({
-  cssVariables: true,
   palette: {
+    mode: "dark",
     primary: {
-      main: '#556cd6',
+      main: "#90caf9",
     },
     secondary: {
-      main: '#19857b',
+      main: "#66bb6a",
     },
-    error: {
-      main: red.A400,
+    background: {
+      default: "#121212",
+      paper: "#1b1d22",
+    },
+  },
+  shape: {
+    borderRadius: 10,
+  },
+  typography: {
+    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
+  },
+  components: {
+    MuiCard: {
+      styleOverrides: {
+        root: {
+          backgroundImage: "none",
+          border: "1px solid rgba(255, 255, 255, 0.08)",
+        },
+      },
     },
   },
 });
