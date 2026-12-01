@@ -105,7 +105,7 @@ export function buildOptimizationPayload(formData) {
 
   return {
     cluster_search: isCluster,
-    num_of_results: isCluster ? 1 : parseInt(formData.num_of_results, 10) || 1,
+    num_of_results: isCluster ? null : parseInt(formData.num_of_results, 10) || 1,
     providers: toNullableArray(formData.providers),
     continents: toNullableArray(formData.continents),
     instance_families: toNullableArray(formData.instance_families),
